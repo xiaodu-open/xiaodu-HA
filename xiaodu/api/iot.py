@@ -30,7 +30,7 @@ from .parser import parse_iot_devices, parse_scenes
 
 _LOGGER = logging.getLogger(__name__)
 
-TokenProvider = Callable[[], Awaitable[str]]
+TokenProvider = Callable[..., Awaitable[str]]
 
 # HTTP 200 但业务侧未登录时的关键字
 _AUTH_ERROR_MARKERS = (
@@ -47,15 +47,32 @@ class XiaoDuIotClient:
 
     def __init__(self, session: ClientSession, token_provider: TokenProvider) -> None:
         self._session = session
-        # 异步回调，每次请求前返回最新有效的 access_token
-        # （由 OAuth2Session 负责过期自动刷新）
+        # 异步回调，返回最新有效的 access_token：
+        # - token_provider()：本地过期才刷新（由 OAuth2Session 负责）
+        # - token_provider(rejected=token)：该 token 已被 MCP 拒绝，强制刷新
         self._token_provider = token_provider
 
     async def _request(self, payload: dict[str, Any]) -> dict[str, Any]:
-        # 必须在 try 之外取 token：token 刷新失败抛出的 OAuth2TokenRequestError 是
-        # ClientError 子类，放进 try 会被转成 XiaoDuConnectionError，
-        # coordinator 就无法识别「需要重新授权」，只会无限重试。
+        """发送请求；MCP 拒绝 token 时强制刷新并重试一次。
+
+        服务端可能早于本地 expires_at 作废 access_token，此时 refresh_token 通常仍有效，
+        刷新后即可无感恢复。只有刷新失败或刷新后仍被拒，才向上抛出并触发重新授权。
+        status 2 表示请求在鉴权阶段被拒、指令并未执行，因此重发控制指令是安全的。
+
+        两次取 token 都必须在 try/except 之外：刷新失败抛出的 OAuth2TokenRequestError
+        是 ClientError 子类，一旦被改写成 XiaoDuConnectionError，coordinator 就无法识别
+        「需要重新授权」，只会无限重试。
+        """
         token = await self._token_provider()
+        try:
+            return await self._send(payload, token)
+        except XiaoDuAuthError:
+            _LOGGER.debug("小度 MCP 拒绝当前 token，强制刷新后重试一次")
+        token = await self._token_provider(rejected=token)
+        return await self._send(payload, token)
+
+    async def _send(self, payload: dict[str, Any], token: str) -> dict[str, Any]:
+        """用指定 token 发送一次请求。"""
         headers = {
             "Content-Type": "application/json",
             "Cookie": f"AUTHORIZATION=Bearer {token}",

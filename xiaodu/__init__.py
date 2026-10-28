@@ -1,6 +1,7 @@
 """The XiaoDu integration."""
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from aiohttp import ClientError
@@ -64,15 +65,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # 网络故障或中转服务 5xx，属可恢复错误
         raise ConfigEntryNotReady(f"无法完成 token 刷新：{err}") from err
 
-    async def _async_token() -> str:
+    refresh_lock = asyncio.Lock()
+
+    async def _async_token(rejected: str | None = None) -> str:
         """返回当前有效的 access_token。
+
+        - 未传 rejected：本地 expires_at 将到期时才刷新（OAuth2Session 默认行为）。
+        - 传入被 MCP 拒绝的 token：强制刷新。服务端可能早于本地记录作废 access_token，
+          而 refresh_token 通常仍有效，刷新即可无感恢复。
 
         这里刻意不捕获刷新异常：`OAuth2TokenRequestReauthError` 等必须原样冒泡到
         coordinator，由 HA 原生分支区分「触发重新授权」与「稍后重试」。
         一旦包装成本集成的异常类型，重新授权提示就再也不会出现。
         """
-        await oauth_session.async_ensure_token_valid()
-        return oauth_session.token["access_token"]
+        if rejected is None:
+            await oauth_session.async_ensure_token_valid()
+            return oauth_session.token["access_token"]
+        async with refresh_lock:
+            # 设备与场景 coordinator 可能同时被拒：先拿到锁的一方刷新，
+            # 另一方发现 token 已变化就直接复用，避免重复刷新
+            if oauth_session.token["access_token"] == rejected:
+                new_token = await implementation.async_refresh_token(
+                    oauth_session.token
+                )
+                hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, "token": new_token}
+                )
+            return oauth_session.token["access_token"]
 
     api_session = async_new_session(hass)
     client = XiaoDuIotClient(api_session, _async_token)

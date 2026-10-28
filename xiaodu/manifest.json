@@ -1,7 +1,7 @@
 {
   "domain": "xiaodu",
   "name": "XiaoDu",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "homeassistant": "2026.3.0",
   "config_flow": true,
   "iot_class": "cloud_polling",
