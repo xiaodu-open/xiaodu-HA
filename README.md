@@ -8,6 +8,79 @@
 
 ---
 
+## English guide
+
+### Capabilities and limitations
+
+XiaoDu connects devices already linked to your Baidu/XiaoDu (DuerOS) account
+to Home Assistant. It provides `light`, `cover`, `climate`, `fan`, `switch`,
+`sensor`, and `scene` entities according to the capabilities reported by each
+device. Supported controls include power, brightness, color temperature
+(2700–6500 K), cover position/blind angle, climate mode/target temperature,
+and fan speed where available. Sensors are read-only; XiaoDu App scenes can
+be triggered from Home Assistant automations.
+
+This is a **cloud-dependent, polling integration**, not local control. Device
+states are polled every **10 seconds**; the scene list is refreshed every
+**5 minutes**. Internet access to the XiaoDu cloud API and availability of the
+OAuth authorization/token proxy service are required. Cloud outages, network
+failures, and the application's shared API quota can affect operation.
+
+Controls are limited by both device-reported capabilities and the cloud API.
+RGB color, speaker volume/mute/playback, door-lock control, vacuum suction/water
+level, TV channels/infrared keys, humidity setpoints, and cover stop are not
+available. Speakers are exposed only as power switches. Input-only buttons,
+scene panels, and knobs do not produce controllable entities.
+
+### Requirements and installation
+
+The project's minimum supported Home Assistant version is **2026.3.0**.
+This is a **support policy**, not evidence of completed runtime compatibility
+testing on that version.
+
+**Manual installation**
+
+1. Copy the repository's `custom_components/xiaodu` directory into
+   `<Home Assistant configuration directory>/custom_components/xiaodu`,
+   keeping `manifest.json` directly inside the `xiaodu` directory.
+2. Restart Home Assistant.
+3. Open **Settings → Devices & services → Add integration**, search for
+   **XiaoDu**, and complete authorization as described below.
+
+**HACS custom repository installation**
+
+1. Install and configure HACS first.
+2. Open HACS, use its menu to open **Custom repositories**, and add
+   `https://github.com/xiaodu-open/xiaodu-HA` with type **Integration**.
+3. Locate **XiaoDu** in HACS after adding the custom repository and download it.
+4. Restart Home Assistant, then add **XiaoDu** under **Settings → Devices & services**.
+
+Adding a custom repository **does not mean this integration is included in the
+default HACS store**. These instructions do not claim default-store inclusion.
+
+### OAuth and reauthorization
+
+Adding the integration starts the Baidu OAuth2 authorization-code flow. Sign
+in with the account used by your XiaoDu App and approve access; you are then
+redirected back to Home Assistant. OAuth client credentials are managed by the
+proxy service, not embedded in the integration. The service address is defined
+by `AUTH_PROXY_BASE` in `const.py`.
+
+The integration refreshes tokens automatically. If authorization remains
+invalid (for example, access was revoked), follow Home Assistant's
+reauthentication notification and authorize again. Reauthorization updates and
+reloads the existing configuration entry rather than creating a duplicate;
+entity IDs and history are retained. Do not delete the entry to reauthorize.
+
+### License and brand assets
+
+The software is distributed under the MIT license; see the root `LICENSE`.
+Authorized icons are included unchanged in `custom_components/xiaodu/brand`:
+`icon.png` (256×256) and `icon@2x.png` (512×512). The software license does not
+itself grant trademark rights.
+
+---
+
 ## 一、它能做什么
 
 自动拉取小度账号下已绑定的设备，每 10 秒刷新一次状态，并按设备类型生成 HA 实体：
@@ -49,31 +122,47 @@
 
 ## 二、前提条件
 
-1. 一个能运行的 Home Assistant（Docker 或其它方式均可）。
+1. 一个能运行的 Home Assistant（Docker 或其它方式均可），最低支持版本为 **2026.3.0**。
+   这是项目支持策略，**不代表已在该版本完成运行兼容性测试**。
 2. 一个**百度/小度账号**，并已在「小度」App 里绑定好设备。
 3. 分享者的中转服务处于运行状态。集成里需要你关心的常量只有一个——
    `const.py` 的 `AUTH_PROXY_BASE`，填分享者给的中转服务地址。
+4. HA 能连接小度云端 API 和 OAuth 授权/token 中转服务。本集成依赖云服务与网络，
+   采用轮询而非本地控制；设备状态每 10 秒刷新，场景列表每 5 分钟同步。
 
 ---
 
 ## 三、安装
 
-1. 把 `xiaodu` 整个文件夹放到 HA 配置目录下：
+### 手动安装
+
+1. 把本仓库 `custom_components/xiaodu` 整个文件夹放到 HA 配置目录下，
+   保持 `manifest.json` 直接位于 `xiaodu` 文件夹内：
    ```
    config/custom_components/xiaodu/
    ```
 2. **重启 Home Assistant**（自定义集成的代码只在启动时加载）。
 
+### HACS 自定义仓库安装
+
+1. 先安装并配置 HACS。
+2. 打开 HACS，在菜单中选择「自定义仓库」，输入
+   `https://github.com/xiaodu-open/xiaodu-HA`，类型选择「Integration（集成）」并添加。
+3. 添加后在 HACS 中找到 **XiaoDu** 并下载。
+4. 重启 Home Assistant，再按第四节添加集成并授权。
+
+**添加自定义仓库不等于已被 HACS 默认商店收录**；本说明不声称已默认收录，
+也不要求用户在未添加自定义仓库时直接搜索商店安装。
+
 ### 品牌图标
 
-`brand/` 目录下是集成图标素材（尺寸已符合官方要求）：
+`custom_components/xiaodu/brand/` 目录下包含集成品牌素材。
+下列两个图标使用用户授权源文件原样提供；MIT 软件许可不等同于商标授权：
 
 | 文件　　　　　| 尺寸　　 | 用途　　　　|
 | ---------------| ----------| -------------|
 | `icon.png`　　| 256×256　| 集成图标　　|
 | `icon@2x.png` | 512×512　| 高分屏图标　|
-| `logo.png`　　| 794×256　| 集成 logo　 |
-| `logo@2x.png` | 1589×512 | 高分屏 logo |
 
 ---
 
@@ -126,3 +215,7 @@
 - **控制范围**：受设备自身声明的能力与云端开放指令清单双重限制，见第一节「已知能力边界」。
 - **隐私**：授权后 token 保存在你自己 HA 的 `.storage` 里（明文，属 HA 常规做法）；
   中转服务只做 token 交换的转发，不保存 token。
+
+## 七、许可证
+
+软件采用 MIT 许可证，完整条款见仓库根目录 `LICENSE`。

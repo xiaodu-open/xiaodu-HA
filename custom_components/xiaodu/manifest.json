@@ -1,0 +1,12 @@
+{
+  "domain": "xiaodu",
+  "name": "XiaoDu",
+  "codeowners": ["@shaoyang"],
+  "config_flow": true,
+  "documentation": "https://github.com/xiaodu-open/xiaodu-HA",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/xiaodu-open/xiaodu-HA/issues",
+  "requirements": [],
+  "version": "3.2.3"
+}
