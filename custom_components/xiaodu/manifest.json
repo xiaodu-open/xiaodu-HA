@@ -1,6 +1,6 @@
 {
   "domain": "xiaodu",
-  "name": "XiaoDu",
+  "name": "Xiaodu",
   "codeowners": ["@shaoyang"],
   "config_flow": true,
   "documentation": "https://github.com/xiaodu-open/xiaodu-HA",
