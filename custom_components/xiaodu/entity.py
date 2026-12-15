@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from time import monotonic
 from typing import Any
@@ -48,6 +49,15 @@ def power_state(device: IotDevice) -> bool | None:
     if value is None:
         return None
     return str(value).upper() in ON_VALUES
+
+
+@dataclass(frozen=True, slots=True)
+class ControlCommand:
+    """One MCP control request and its optional optimistic state."""
+
+    request_name: str
+    values: dict[str, Any] = field(default_factory=dict)
+    pending_state: tuple[str, Any] | None = None
 
 
 class XiaoDuEntity(CoordinatorEntity[XiaoDuCoordinator]):
@@ -161,6 +171,29 @@ class XiaoDuEntity(CoordinatorEntity[XiaoDuCoordinator]):
         **values: Any,
     ) -> None:
         """校验后下发控制指令，并驱动乐观状态与补刷。"""
+        await self._async_control_batch(
+            [ControlCommand(request_name, values, pending_state=pending_state)]
+        )
+
+    async def _async_control_batch(self, commands: Sequence[ControlCommand]) -> None:
+        """按顺序执行同一次操作的指令，结束后只请求一次即时刷新。"""
+        completed = False
+        has_pending_state = False
+        try:
+            for command in commands:
+                await self._async_send_control(command)
+                completed = True
+                if command.pending_state is not None:
+                    has_pending_state = True
+                    self._set_pending_state(*command.pending_state)
+                    self.async_write_ha_state()
+        finally:
+            # 部分指令成功也要刷新，例如已经开灯但随后调光失败。
+            if completed:
+                await self._async_refresh_after_control(has_pending_state)
+
+    async def _async_send_control(self, command: ControlCommand) -> None:
+        request_name = command.request_name
         if self.coordinator.is_name_ambiguous(self.device):
             raise HomeAssistantError(
                 f"小度设备名称与位置重复，无法准确定位：{self.device.name}"
@@ -169,17 +202,15 @@ class XiaoDuEntity(CoordinatorEntity[XiaoDuCoordinator]):
             raise HomeAssistantError(f"{self.device.name} 不支持 {request_name}")
 
         await self.coordinator.client.async_control(
-            self.device, request_name, **values
+            self.device, request_name, **command.values
         )
 
-        if pending_state is not None:
-            self._set_pending_state(*pending_state)
-            self.async_write_ha_state()
+    async def _async_refresh_after_control(self, has_pending_state: bool) -> None:
         try:
             await self.coordinator.async_request_refresh()
         except Exception as err:  # noqa: BLE001 - 刷新失败不应让控制调用失败
             _LOGGER.debug("小度状态即时刷新失败：%s", err)
-        if pending_state is not None and self._pending_states:
+        if has_pending_state and self._pending_states:
             self._schedule_pending_refresh()
 
     def _set_pending_state(self, key: str, value: Any) -> None:

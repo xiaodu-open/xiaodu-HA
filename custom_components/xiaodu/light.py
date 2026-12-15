@@ -23,7 +23,7 @@ from .const import (
     REQUEST_TURN_ON,
 )
 from .coordinator import XiaoDuCoordinator
-from .entity import XiaoDuEntity
+from .entity import ControlCommand, XiaoDuEntity, request_action
 from .mapping import (
     color_temp_kelvin_to_pct,
     color_temp_pct_to_kelvin,
@@ -119,39 +119,42 @@ class XiaoDuLight(XiaoDuEntity, LightEntity):
         return self.pending_state("color_temp", actual)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """开灯 / 调亮度 / 调色温。
+        """开灯并应用亮度、色温；MCP 一条指令只能带一个属性。"""
+        brightness = kwargs.get(ATTR_BRIGHTNESS)
+        if brightness == 0:
+            await self.async_turn_off()
+            return
 
-        MCP 一条指令只能带一个属性，同时指定色温与亮度时拆成两条下发。
-        """
-        sent = False
+        commands: list[ControlCommand] = []
         if ATTR_COLOR_TEMP_KELVIN in kwargs:
             if not self._has_color_temp:
                 raise HomeAssistantError("该小度灯设备不支持色温调节")
             percentage = color_temp_kelvin_to_pct(kwargs[ATTR_COLOR_TEMP_KELVIN])
             if percentage is None:
                 raise HomeAssistantError("色温取值无效")
-            await self._async_control(
-                REQUEST_SET_COLOR_TEMPERATURE,
-                pending_state=("color_temp", kwargs[ATTR_COLOR_TEMP_KELVIN]),
-                colorTemperatureValue=percentage,
+            commands.append(
+                ControlCommand(
+                    REQUEST_SET_COLOR_TEMPERATURE,
+                    {"colorTemperatureValue": percentage},
+                    pending_state=("color_temp", kwargs[ATTR_COLOR_TEMP_KELVIN]),
+                )
             )
-            sent = True
 
-        if ATTR_BRIGHTNESS in kwargs:
+        if brightness is not None:
             if not self._has_brightness:
                 raise HomeAssistantError("该小度灯设备不支持亮度调节")
-            brightness = round(float(kwargs[ATTR_BRIGHTNESS]) * 100 / 255)
-            await self._async_control(
-                REQUEST_SET_BRIGHTNESS,
-                pending_state=("power_state", True),
-                bright=max(0, min(100, brightness)),
-            )
-            sent = True
+            percent = max(1, min(100, round(float(brightness) * 100 / 255)))
+            commands.append(ControlCommand(REQUEST_SET_BRIGHTNESS, {"bright": percent}))
 
-        if not sent:
-            await self._async_control(
-                REQUEST_TURN_ON, pending_state=("power_state", True)
+        # HA 的 turn_on 带亮度/色温时也应点亮，但小度属性指令不保证开灯。
+        if not commands or (
+            self.is_on is False and self.device.supports(request_action(REQUEST_TURN_ON))
+        ):
+            commands.insert(
+                0, ControlCommand(REQUEST_TURN_ON, pending_state=("power_state", True))
             )
+
+        await self._async_control_batch(commands)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._async_control(
