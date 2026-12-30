@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock, Mock, call
 from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_COLOR_TEMP_KELVIN
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.xiaodu.const import (
+from custom_components.xiaodu_mcp.const import (
     REQUEST_SET_BRIGHTNESS,
     REQUEST_SET_COLOR_TEMPERATURE,
     REQUEST_TURN_OFF,
     REQUEST_TURN_ON,
 )
-from custom_components.xiaodu.light import XiaoDuLight
-from custom_components.xiaodu.models import IotDevice
+from custom_components.xiaodu_mcp.light import XiaoDuLight
+from custom_components.xiaodu_mcp.models import IotDevice
 
 
 class LightControlTest(IsolatedAsyncioTestCase):

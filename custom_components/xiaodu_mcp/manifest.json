@@ -1,5 +1,5 @@
 {
-  "domain": "xiaodu",
+  "domain": "xiaodu_mcp",
   "name": "Xiaodu",
   "codeowners": ["@shaoyang"],
   "config_flow": true,
@@ -8,5 +8,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/xiaodu-open/xiaodu-HA/issues",
   "requirements": [],
-  "version": "3.2.5"
+  "version": "4.0.0"
 }

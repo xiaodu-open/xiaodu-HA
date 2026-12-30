@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-DOMAIN = "xiaodu"
+DOMAIN = "xiaodu_mcp"
 
 PLATFORMS: list[str] = ["light", "cover", "climate", "fan", "switch", "sensor", "scene"]
 
@@ -24,9 +24,7 @@ POWER_STATE_REFRESH_DELAYS = (2.0, 5.0, 10.0, 13.0)
 # 百度小度公共 MCP 接口
 MCP_URL = "https://xiaodu.baidu.com/saiya/smarthome/mcp"
 
-# 百度 OAuth2 授权码流程配置
-# 集成侧不保存任何凭据：client_id / client_secret / scope 全部由中转服务注入，
-# 使用者只需把下面的地址改成分享者部署的中转服务。
+# 小度授权服务管理 OAuth 应用凭据，用户无需配置服务地址。
 AUTH_PROXY_BASE = "https://xiaodu.baidu.com/saiya/smarthome"
 PROXY_AUTHORIZE = f"{AUTH_PROXY_BASE}/oauthauthorize"
 PROXY_TOKEN = f"{AUTH_PROXY_BASE}/oauthtoken"

@@ -6,6 +6,14 @@
 
 [最新版本](https://github.com/xiaodu-open/xiaodu-HA/releases/latest) · [问题反馈](https://github.com/xiaodu-open/xiaodu-HA/issues) · [English](#english)
 
+## 从 v3.x 或更早版本升级
+
+**需要重新添加集成并授权。** 从 v4.0.0 起，Xiaodu 的集成标识（domain）由 `xiaodu` 改为 `xiaodu_mcp`，避免与 `RockJesus/ha-xiaodu` 写入同一目录。显示名称仍为 **Xiaodu**，旧配置不会自动迁移。
+
+1. 先备份 Home Assistant，记下相关实体 ID、自动化和仪表盘引用。
+2. 如果之前通过 HACS 自定义仓库或手动安装了 `xiaodu-open/xiaodu-HA`，先在「设备与服务」中停用旧版配置条目，避免重复轮询。请勿删除其他项目使用的 `custom_components/xiaodu` 目录。
+3. 按下方说明安装新版，重启 Home Assistant，重新添加 **Xiaodu** 并完成百度授权。检查实体 ID 和自动化引用，确认新设备可用后再移除本项目的旧配置条目。
+
 ## 安装与授权
 
 开始前，请先在「小度」App 中绑定设备，并确保 Home Assistant 可以访问百度授权和小度云服务。
@@ -16,11 +24,11 @@
 2. **Home Assistant 2026.3–2026.10**：配置 HACS 后，打开「HACS → ⋮ → 自定义仓库」，添加同一地址，类型选择「Integration（集成）」。
 3. 找到 **Xiaodu**，核对仓库来源为 `xiaodu-open/xiaodu-HA`，下载最新正式版。安装后如有重启提示，请先重启 Home Assistant。
 
-[默认目录收录申请](https://github.com/hacs/default/pull/16437)尚未完成，请先通过自定义仓库安装。`RockJesus/ha-xiaodu` 是另一个项目，与本集成共用 `xiaodu` 安装目录，请勿在同一 Home Assistant 实例中同时安装。
+[默认目录收录申请](https://github.com/hacs/default/pull/16437)尚未完成，请先通过自定义仓库安装。
 
 ### 手动安装
 
-从[正式版本页面](https://github.com/xiaodu-open/xiaodu-HA/releases/latest)下载源码包，将其中的 `custom_components/xiaodu` 文件夹复制到 Home Assistant 配置目录的 `custom_components/` 下。确认路径为 `<HA 配置目录>/custom_components/xiaodu/manifest.json`，然后重启 Home Assistant。
+从[正式版本页面](https://github.com/xiaodu-open/xiaodu-HA/releases/latest)下载源码包，将其中的 `custom_components/xiaodu_mcp` 文件夹复制到 Home Assistant 配置目录的 `custom_components/` 下。确认路径为 `<HA 配置目录>/custom_components/xiaodu_mcp/manifest.json`，然后重启 Home Assistant。
 
 ### 添加集成
 
@@ -66,13 +74,21 @@
 
 **Xiaodu Smart Home for Home Assistant is developed and maintained by the official Baidu Xiaodu team.** It connects devices and scenes already linked in the Xiaodu app via Baidu OAuth. It is a custom integration, not part of Home Assistant Core. It supports mainland China and requires Home Assistant **2026.3.0** or later.
 
+### Upgrading from v3.x or earlier
+
+**Add the integration again and authorize it with Baidu.** Starting with v4.0.0, the domain changes from `xiaodu` to `xiaodu_mcp` to avoid overwriting `RockJesus/ha-xiaodu`. The display name remains **Xiaodu**. Existing configuration entries do not migrate automatically.
+
+1. Back up Home Assistant and note entity IDs and references in automations and dashboards.
+2. If you installed `xiaodu-open/xiaodu-HA` as a HACS custom repository or manually, disable its old entry in **Devices & services** to avoid duplicate polling. Do not delete `custom_components/xiaodu` if it belongs to another project.
+3. Install the new version, restart Home Assistant, then add **Xiaodu** again and complete Baidu authorization. Check entity IDs and update any references before removing this project's old entry.
+
 ### Installation and setup
 
 1. On Home Assistant 2026.11 or later, open **Settings → Marketplace → Add from link** and connect GitHub if prompted. On older supported versions, set up HACS and open **HACS → ⋮ → Custom repositories**.
 2. Add `https://github.com/xiaodu-open/xiaodu-HA`, choose **Integration** if prompted, and install **Xiaodu**. Restart Home Assistant if prompted. The [default catalog application](https://github.com/hacs/default/pull/16437) is still pending.
 3. Go to **Settings → Devices & services → Add integration → Xiaodu**. Follow the Baidu authorization flow with the account linked to your Xiaodu app.
 
-To install manually, copy `custom_components/xiaodu` from the [latest release](https://github.com/xiaodu-open/xiaodu-HA/releases/latest) into the Home Assistant configuration directory's `custom_components/` folder, then restart. Do not install alongside `RockJesus/ha-xiaodu`; both use the `xiaodu` domain and the same installation directory.
+To install manually, copy `custom_components/xiaodu_mcp` from the [latest release](https://github.com/xiaodu-open/xiaodu-HA/releases/latest) into the Home Assistant configuration directory's `custom_components/` folder, then restart.
 
 The default setup uses Xiaodu's Baidu OAuth service. No OAuth application registration, application secret, or source-code changes are required. If Home Assistant asks you to reauthorize, follow its prompt rather than deleting the integration.
 
